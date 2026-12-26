@@ -1,0 +1,9 @@
+// 一度開いたあと、電波がなくても（サーバーを止めても）遊べるかを確かめる
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');const root=path.join(__dirname,'..');
+const T={'.html':'text/html','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json'};const ok=(n,c)=>{console.log(c?'ok  ':'NG  ',n);if(!c)process.exitCode=1};
+(async()=>{const s=http.createServer((q,r)=>{let f=decodeURIComponent(q.url.split('?')[0]).replace('/karabukashi-garage','');if(f.endsWith('/'))f+='index.html';fs.readFile(path.join(root,f),(e,d)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'text/plain'});r.end(d)})});await new Promise(r=>s.listen(0,r));
+const U=`http://localhost:${s.address().port}/karabukashi-garage/`;const b=await chromium.launch(),c=await b.newContext({viewport:{width:390,height:700}}),p=await c.newPage();const bad=[],errs=[];p.on('response',r=>{if(r.status()>=400&&r.url().startsWith(U))bad.push(r.url())});p.on('pageerror',e=>errs.push(e.message));
+await p.goto(U);await p.evaluate(async()=>{await caches.open('hoka-no-appli');await navigator.serviceWorker.ready});await p.reload();ok('足りないファイルなし',!bad.length);
+const m=await p.evaluate(async()=>{const l=document.querySelector('[rel=manifest]').href,j=await(await fetch(l)).json();return Promise.all(j.icons.map(async i=>(await fetch(new URL(i.src,l))).ok))});ok('アイコンが読める',m.every(Boolean)&&m.length===2);
+await new Promise(r=>{s.close(r);s.closeAllConnections()});await p.reload();ok('サーバーなしで開ける',await p.isVisible('#ign'));await p.click('#ign');await p.waitForTimeout(3500);const r=+await p.textContent('#rpm');ok('サーバーなしでエンジンがかかる '+r,r>600&&r<1000);
+ok('音も動いている',await p.evaluate(()=>new Promise(r=>setTimeout(()=>r(/"sound","on worklet/.test(localStorage['karabukashi1.log'])),900))));ok('ほかのアプリの置き場所は消さない',await p.evaluate(()=>caches.has('hoka-no-appli')));ok('エラーなし',!errs.length);await b.close()})();

@@ -1,0 +1,10 @@
+// エンジンをかける時の音と動きを確かめる。引数に出力先を渡すと wav も書き出す
+const fs=require('fs');const {VEHICLES,EngineCore}=new Function(['1_vehicles','3_engine'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+';return{VEHICLES,EngineCore}')();const SR=48000;let bad=0;
+const loud=d=>{let a=0,px=0,s=0;const k=1/(1+2*Math.PI*220/SR);for(const x of d){a=k*(a+x-px);px=x;s+=a*a}return 10*Math.log10(s/Math.max(1,d.length)+1e-12)};
+const wav=(p,d)=>{const b=Buffer.alloc(44+d.length*2);b.write('RIFF',0);b.writeUInt32LE(36+d.length*2,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(SR,24);b.writeUInt32LE(SR*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(d.length*2,40);d.forEach((x,i)=>b.writeInt16LE(Math.max(-32767,Math.min(32767,x*32767))|0,44+i*2));fs.writeFileSync(p,b)};
+if(process.argv[2])fs.mkdirSync(process.argv[2],{recursive:true});
+for(const v of VEHICLES){const e=new EngineCore(SR);e.set(v);const T=[],P=[];let peak=0,lc=0,li=0,fin=0,all=[];
+ for(let k=0;k<5;k++){e.key(true);const o=new Float32Array(SR*4.5/128*128|0);let run=-1,mx=0;for(let i=0;i+128<=o.length;i+=128){e.render(o.subarray(i,i+128),128);if(run<0&&e.st===2)run=i;if(run>=0&&i<run+SR*1.5)mx=Math.max(mx,e.rpm)}fin=e.rpm;T.push(run/SR);P.push(mx);peak=o.reduce((m,x)=>Math.max(m,Math.abs(x)),peak);if(o.some(x=>!isFinite(x)))bad++;lc+=loud(o.subarray(0,Math.max(run,SR*.4)))/5;li+=loud(o.subarray(SR*3.2))/5;if(k<2)all=all.concat(Array.from(o));e.key(false);e.render(new Float32Array(SR*3),SR*3)}
+ const good=Math.max(...T)<2.4&&peak<1&&(v.ev||(Math.abs(fin/v.idle-1)<.25&&Math.max(...P)>v.idle*1.15&&Math.max(...P)<v.red*.7&&lc>-33&&lc<-12));if(!good)bad++;
+ console.log(good?'ok':'NG',v.id.padEnd(10),'かかるまで',Math.min(...T).toFixed(2)+'〜'+Math.max(...T).toFixed(2)+'秒','ひと吹き',Math.round(Math.max(...P)),'→',Math.round(fin),'dB 始動',lc.toFixed(1),'アイドル',li.toFixed(1),'peak',peak.toFixed(2));if(process.argv[2])wav(process.argv[2]+'/start-'+v.id+'.wav',all)}
+process.exit(bad?1:0)

@@ -1,0 +1,15 @@
+{
+  "name": "空ぶかしガレージ",
+  "short_name": "空ぶかし",
+  "description": "いろいろな車とバイクのエンジンをかけて、音を楽しむゲーム",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e39a3c",
+  "theme_color": "#e39a3c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
